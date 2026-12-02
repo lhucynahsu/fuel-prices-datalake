@@ -1,4 +1,4 @@
-"""SparkSession factory configured for the MinIO data lake (s3a://)."""
+"""SparkSession factory configured for the S3 data lake (SeaweedFS) (s3a://)."""
 from __future__ import annotations
 
 import glob

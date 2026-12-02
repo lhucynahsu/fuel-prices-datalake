@@ -1,99 +1,101 @@
-# ⛽ Fuel Data Lake : « Faut-il faire le plein maintenant ? »
+# ⛽ Faut-il faire le plein maintenant ?
 
-Projet Big Data : une architecture **Data Lake** complète (ingestion → formatage → combinaison →
-exposition), orchestrée par **Airflow**, transformée avec **Spark**, stockée sur un **stockage S3
-distribué (SeaweedFS)** et exposée dans **Elasticsearch / Kibana**.
+**Projet Big Data** : un Data Lake de bout en bout qui croise les **prix quotidiens des ~9 800 stations-service
+françaises** avec le **pétrole Brent**, le **taux EUR/USD** et les **vacances / jours fériés**. Il répond à trois questions :
 
-On croise les prix quotidiens des ~9 800 stations-service françaises avec le cours du pétrole
-Brent, le taux de change EUR/USD et le calendrier (vacances scolaires, jours fériés) pour
-répondre à trois questions :
+1. **Où faire le plein ?** Il classe chaque station par rapport à son département et détecte les stations
+   anormalement chères, avec le surcoût chiffré sur un plein de 50 L.
+2. **La pompe suit-elle le pétrole ?** Il suit l'écart entre le prix à la pompe et le Brent en €/L (effet « fusée et plume »).
+3. **Faut-il faire le plein maintenant ou attendre ?** Un modèle de machine learning (Gradient-Boosted Trees,
+   Spark MLlib) prévoit le prix à **J+7** par département et par carburant. Il est évalué face à une baseline.
 
-1. **Où faire le plein ?** Les stations les moins chères et celles qui sont anormalement chères par rapport à
-   leur département (surcoût d'un plein de 50 L).
-2. **Les prix à la pompe suivent-ils le pétrole ?** L'écart pompe − Brent en €/L met en évidence l'effet
-   « fusée et plume » : les hausses se répercutent vite, les baisses lentement.
-3. **Faut-il faire le plein maintenant ou attendre ?** Un modèle ML (Gradient-Boosted Trees, Spark MLlib)
-   prévoit la variation du prix médian à **J+7** par département et par carburant. Il est évalué
-   face à une baseline « le prix ne bouge pas ».
+`Airflow` · `Spark (PySpark)` · `S3 distribué (SeaweedFS)` · `Parquet` · `Elasticsearch` · `Kibana` · `Docker Compose`
 
-## Démarrage (une seule commande)
+![Dashboard Kibana](docs/dashboard.png)
 
-Prérequis : Docker Desktop avec au moins 6 Go de RAM alloués.
+| Résultats sur 30 jours (2 nov. → 1<sup>er</sup> déc. 2026) | |
+|---|---|
+| Erreur moyenne à J+7 du modèle | **1,96 ct/L**, contre 3,80 ct/L pour la baseline (**−48 %**) |
+| Variations prévues dans le bon sens | **92 %** |
+| Écart de prix du gazole entre départements | **+25 ct/L** (Loire-Atlantique 1,959 € → Paris 2,213 €) |
+| Surcoût du gazole sur autoroute | **+16,5 ct/L** |
+| Stations anormalement chères détectées | **1 958**, soit 10 € de surcoût moyen par plein |
+
+<img src="docs/carte.png" alt="Carte des prix du gazole" width="420" align="right">
+
+📄 **Rapport : [docs/rapport.pdf](docs/rapport.pdf)**
+
+La carte ci-contre montre le prix du gazole dans les ~9 800 stations
+(vert = moins cher, rouge = plus cher) : on y voit un Ouest moins cher,
+et un Est, Paris et la Corse plus chers.
+
+<br clear="right">
+
+
+---
+
+## Lancer le projet
+
+Prérequis : **Docker Desktop**, avec au moins 6 Go de RAM alloués (8 Go recommandés). **Aucune clé d'API n'est nécessaire** : toutes les sources sont ouvertes.
 
 ```bash
+git clone https://github.com/lhucynahsu/fuel-prices-datalake.git
+cd fuel-prices-datalake
 docker compose up -d
 ```
 
-C'est tout : **aucune clé d'API n'est nécessaire**, toutes les sources sont ouvertes. Au premier
-démarrage, l'image Airflow est construite (Java, PySpark, connecteur S3A), puis le DAG
-`fuel_prices_datalake` démarre **automatiquement** et rattrape les `BACKFILL_DAYS` derniers jours
-(30 par défaut, comptez environ 45 min) pour constituer l'historique du modèle. Ensuite, il tourne
-tous les jours à 02:00 UTC.
+C'est tout. Le premier lancement construit l'image Airflow (Java, PySpark, connecteur S3), puis le DAG
+`fuel_prices_datalake` **démarre tout seul** et rattrape les 30 derniers jours pour constituer
+l'historique du modèle. Comptez 1 à 2 h sur un PC portable ; la progression est visible dans Airflow, et le dashboard se remplit au fur et à mesure. Ensuite, le DAG tourne chaque jour à 02:00 UTC.
 
 | Service | URL | Identifiants |
 |---|---|---|
+| **Dashboard Kibana** | http://localhost:5601/app/dashboards#/view/fuel-dashboard | aucun |
 | Airflow | http://localhost:8080 | `admin` / `admin` |
-| Kibana (dashboard) | http://localhost:5601/app/dashboards#/view/fuel-dashboard | aucun |
-| Stockage S3 (SeaweedFS) | API http://localhost:8333 · navigateur http://localhost:8888/buckets/datalake/ | clés dans `seaweedfs/s3.json` |
+| Navigateur du Data Lake | http://localhost:8888/buckets/datalake/ | aucun |
 | Elasticsearch | http://localhost:9200 | aucun |
 
-### Configuration (facultative)
-
-Copiez `.env.example` vers `.env` pour modifier :
-- `BACKFILL_DAYS` : nombre de jours rattrapés au premier démarrage ;
-- `ALERT_WEBHOOK_URL` : webhook Slack, Discord ou Teams qui reçoit les alertes d'échec ou de SLA ;
-- les identifiants Airflow.
-
-### Lancer, relancer ou backfiller le DAG
-
-- Depuis l'UI Airflow : bouton ▶ « Trigger DAG » sur `fuel_prices_datalake`.
-- En ligne de commande, pour backfiller une période passée (idempotent, sans doublon) :
+**Relancer ou backfiller** : le bouton ▶ *Trigger DAG* dans Airflow, ou pour une période passée (idempotent, sans doublon) :
 
 ```bash
 docker compose exec airflow-scheduler airflow dags backfill -s 2026-10-01 -e 2026-10-31 --reset-dagruns fuel_prices_datalake
 ```
 
-- Pour lancer un job seul, pour une date donnée :
+**Configuration facultative** : copiez `.env.example` vers `.env` pour changer le nombre de jours rattrapés
+(`BACKFILL_DAYS`), ajouter un webhook d'alerte Slack/Discord (`ALERT_WEBHOOK_URL`) ou modifier les identifiants.
 
-```bash
-docker compose exec airflow-scheduler python -m datalake.jobs.format_fuel_prices --date 2026-11-30
-```
+**Arrêter** : `docker compose down` (les données sont conservées) · `docker compose down -v` (tout supprimer).
 
-### Arrêter et repartir de zéro
-
-```bash
-docker compose down      # arrête (les données sont conservées dans les volumes)
-docker compose down -v   # arrête et supprime toutes les données
-```
+---
 
 ## Architecture
 
-```
-            ┌──────────────── Airflow DAG fuel_prices_datalake (quotidien) ────────────────┐
- Internet   │   RAW (fichiers bruts)     FORMATTED (Parquet, UTC, DQ)      USAGE (Parquet)  │   Exposition
-            │                                                                              │
- roulez-eco ├─▶ fuel_prices_daily .zip ─▶ fuel_prices ───────────┐                         │
- (prix/jour)│                                                     ├─▶ station_price ───────┼─▶ fuel-stations-latest
- FRED Brent ├─▶ brent_daily .csv ───────▶ brent_daily ──┐        │   market_daily ────────┼─▶ fuel-market-daily
- BCE EUR/USD├─▶ eur_usd_daily .csv ─────▶ eur_usd_daily ├─────────┤   daily_context ───────┼─▶ fuel-context-daily
- Jours fér. ├─▶ public_holidays .json ──▶ public_holidays│        │        │               │
- Vacances   ├─▶ school_holidays .json ──▶ school_holidays┘        │        ▼  Spark MLlib  │
-            │                                                     │   price_forecast ──────┼─▶ fuel-forecast(-latest)
-            │                                                     │   model_metrics ───────┼─▶ fuel-model-metrics
-            └──────────────────────────── stockage : SeaweedFS (S3) ─────────────────────────┘   └─▶ Kibana
-```
-
-### Tâches du DAG
-
-```
-ingest_fuel_prices ──▶ format_fuel_prices ─┐
-ingest_brent_eurusd ─┐                     ├─▶ combine_fuel_market ─▶ forecast_prices ─▶ index_elasticsearch ─▶ setup_kibana_dashboard
-ingest_calendars ────┴▶ format_context ────┘
+```mermaid
+flowchart LR
+  subgraph SRC[Sources ouvertes]
+    A[roulez-eco<br/>prix des stations<br/>quotidien]
+    B[FRED<br/>Brent]
+    C[BCE<br/>EUR/USD]
+    D[calendrier.api.gouv<br/>jours fériés]
+    E[data.education<br/>vacances scolaires]
+  end
+  subgraph LAKE[Data Lake · SeaweedFS S3 · orchestré par Airflow]
+    R[(RAW<br/>zip · csv · json)]
+    F[(FORMATTED<br/>Parquet · UTC)]
+    U[(USAGE<br/>KPI · anomalies<br/>prévisions J+7)]
+  end
+  A & B & C & D & E --> R -->|Spark + contrôles qualité| F -->|Spark + MLlib| U --> ES[Elasticsearch] --> K[Kibana]
 ```
 
-### Organisation du Data Lake
+**DAG Airflow** (un run par jour, idempotent) :
 
-Bucket `datalake`, convention `<layer>/<group>/<dataEntity>/<dateVersion>/<fichier>` :
+```
+ingest_fuel_prices  ──▶ format_fuel_prices ─┐
+ingest_brent_eurusd ─┐                      ├─▶ combine_fuel_market ─▶ forecast_prices ─▶ index_elasticsearch ─▶ setup_kibana_dashboard
+ingest_calendars ────┴▶ format_context ─────┘
+```
+
+**Organisation du Data Lake** (bucket `datalake`, convention `<layer>/<group>/<dataEntity>/<date>/`) :
 
 ```
 raw/roulez_eco/fuel_prices_daily/2026-11-30/PrixCarburants_quotidien_20261130.zip
@@ -101,55 +103,57 @@ raw/fred/brent_daily/2026-11-30/DCOILBRENTEU.csv
 raw/ecb/eur_usd_daily/2026-11-30/eur_usd.csv
 raw/gouv/public_holidays/2026-11-30/holidays_2026.json
 raw/education/school_holidays/2026-11-30/school_holidays.json
-formatted/roulez_eco/fuel_prices/2026-11-30/part-00000-….parquet
-formatted/fred/brent_daily/2026-11-30/…
-usage/fuel_market/station_price/2026-11-30/…
-usage/fuel_market/market_daily/2026-11-30/…
-usage/fuel_market/daily_context/2026-11-30/…
-usage/fuel_market/price_forecast/2026-11-30/…
-usage/fuel_market/model_metrics/2026-11-30/…
+formatted/roulez_eco/fuel_prices/2026-11-30/*.parquet        (+ brent_daily, eur_usd_daily, holidays…)
+usage/fuel_market/station_price/2026-11-30/*.parquet         prix de chaque station vs son département
+usage/fuel_market/market_daily/2026-11-30/*.parquet          médianes par département + France
+usage/fuel_market/daily_context/2026-11-30/*.parquet         Brent €/L, EUR/USD, calendrier
+usage/fuel_market/price_forecast/2026-11-30/*.parquet        prévision J+7 + recommandation
+usage/fuel_market/model_metrics/2026-11-30/*.parquet         modèle vs baseline
 ```
 
-### Sources de données
+## Sources de données
 
 | Source | Contenu | Fréquence | Licence |
 |---|---|---|---|
-| [donnees.roulez-eco.fr](https://www.prix-carburants.gouv.fr/rubrique/opendata/) | Prix de toutes les stations (XML zippé, environ 33 000 prix par jour) | quotidienne, avec historique | Licence Ouverte Etalab |
-| [FRED, série DCOILBRENTEU](https://fred.stlouisfed.org/series/DCOILBRENTEU) | Brent spot en USD/baril (source : EIA) | quotidienne (jours ouvrés) | domaine public |
-| [BCE Data API](https://data.ecb.europa.eu/) | Taux de référence EUR/USD | quotidienne (jours ouvrés) | réutilisation libre |
+| [donnees.roulez-eco.fr](https://www.prix-carburants.gouv.fr/rubrique/opendata/) | Prix de toutes les stations (XML zippé, ≈ 33 000 prix par jour) | **quotidienne**, avec historique | Licence Ouverte Etalab |
+| [FRED, série DCOILBRENTEU](https://fred.stlouisfed.org/series/DCOILBRENTEU) | Brent spot en USD/baril (source : EIA) | quotidienne | domaine public |
+| [BCE Data API](https://data.ecb.europa.eu/) | Taux de référence EUR/USD | quotidienne | réutilisation libre |
 | [calendrier.api.gouv.fr](https://calendrier.api.gouv.fr/) | Jours fériés en métropole | annuelle | Licence Ouverte |
 | [data.education.gouv.fr](https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/) | Vacances scolaires (zones A, B, C) | annuelle | Licence Ouverte |
 
-**RGPD** : aucune donnée personnelle n'est collectée. Les stations sont des points de vente
-identifiés par leur adresse commerciale.
+**RGPD** : aucune donnée personnelle n'est collectée, seulement des points de vente commerciaux.
+Les appels HTTP utilisent des retries avec back-off, ce qui respecte les limites de débit des API.
 
-## Qualité, idempotence et supervision
+## Qualité, idempotence, supervision
 
-- **Contrôles qualité entre les couches** (`src/datalake/quality.py`) : non-vide, non-null, unicité des clés,
-  plages de valeurs et ratios minimaux (par exemple ≥ 98 % de prix valides, ≥ 99 % de stations rattachées
-  à un département). Au moindre échec, la tâche échoue avec un message `[DQ] KO …` explicite et la couche
-  suivante n'est pas alimentée.
-- **Idempotence** : chaque tâche écrit dans un chemin dérivé de `ds` en mode `overwrite`, et les documents
-  Elasticsearch ont des `_id` déterministes. Relancer une date remplace ses données, sans jamais les dupliquer.
-- **Backfill** : le fichier quotidien de roulez-eco existe pour les dates passées, et les sources macro
-  sont requêtées par plage de dates. Une date sans fichier publié donne une tâche *skipped*, pas un échec.
-- **Alerting** : un `on_failure_callback` et un `sla_miss_callback` (SLA de 2 h) écrivent dans les logs et,
-  si `ALERT_WEBHOOK_URL` est défini, envoient l'alerte au webhook. Chaque tâche a aussi 2 retries.
+- **Contrôles qualité entre les couches** ([`quality.py`](src/datalake/quality.py)) : volume minimal, absence de nulls, unicité
+  des clés, plages de valeurs et ratios minimaux. Au moindre échec, la tâche échoue avec un message `[DQ] KO …` explicite.
+- **Idempotence et backfill** : chaque tâche écrit dans un chemin dérivé de la date logique en mode `overwrite`,
+  et les documents Elasticsearch ont des `_id` déterministes. Rejouer une date ne crée jamais de doublon.
+- **Alerting** : 2 retries par tâche, un callback d'échec et un callback de SLA (2 h), avec envoi optionnel à un webhook.
 
-## Arborescence
+## Correspondance avec la grille
+
+| Critère | Où le trouver |
+|---|---|
+| Ingestion de N sources (≥ 1 quotidienne) | `src/datalake/jobs/ingest_*.py` : 5 sources, couche raw |
+| Formatage en Parquet avec Spark · dates UTC | [`format_fuel_prices.py`](src/datalake/jobs/format_fuel_prices.py), [`format_context.py`](src/datalake/jobs/format_context.py) |
+| Combinaison qui crée de la valeur | [`combine_fuel_market.py`](src/datalake/jobs/combine_fuel_market.py) |
+| Indexation Elasticsearch et dashboard | [`index_elasticsearch.py`](src/datalake/jobs/index_elasticsearch.py), [`kibana/`](kibana/) |
+| Stockage distribué (S3) | SeaweedFS dans [`docker-compose.yml`](docker-compose.yml), accès Spark en `s3a://` |
+| Machine learning avec métrique et baseline | [`forecast_prices.py`](src/datalake/jobs/forecast_prices.py) : GBT vs persistance, MAE, split temporel |
+| Nommage du lake · une seule commande | [`config.py`](src/datalake/config.py) · `docker compose up -d` |
+| Contrôles qualité · idempotence et backfill · alerting | [`quality.py`](src/datalake/quality.py) · [DAG](dags/fuel_prices_datalake.py) · [`alerting.py`](src/datalake/alerting.py) |
+
+## Structure du dépôt
 
 ```
-docker-compose.yml          services : postgres, s3 (SeaweedFS), elasticsearch, kibana, airflow
-airflow/Dockerfile          Airflow 2.10 + Java + PySpark 3.5 + connecteur hadoop-aws
-dags/fuel_prices_datalake.py
-src/datalake/
-  config.py                 sources, convention de nommage du lake
-  storage.py, spark.py      accès S3 (boto3) et SparkSession s3a://
-  quality.py                contrôles qualité
-  alerting.py               callbacks d'alerte Airflow
-  referential.py            départements → nom, région
-  jobs/                     ingest_* | format_* | combine_fuel_market | forecast_prices | index_elasticsearch | setup_kibana
-kibana/build_dashboard.py   génère kibana/dashboard.ndjson (visualisations, carte, dashboard)
-seaweedfs/s3.json           identifiants du stockage S3
-docs/                       rapport et script de la vidéo
+docker-compose.yml            postgres · s3 (SeaweedFS) · elasticsearch · kibana · airflow
+airflow/                      image Airflow 2.10 + Java + PySpark 3.5 + connecteur hadoop-aws
+dags/fuel_prices_datalake.py  le DAG
+src/datalake/                 code du pipeline (config, stockage, Spark, qualité, alertes)
+  jobs/                       un fichier par tâche du DAG
+kibana/                       dashboard (généré par build_dashboard.py, importé automatiquement)
+seaweedfs/s3.json             identifiants du stockage S3 local
+docs/                         rapport PDF et captures (dashboard, carte)
 ```
