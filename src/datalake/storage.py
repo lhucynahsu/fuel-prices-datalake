@@ -28,7 +28,12 @@ def client():
         s3.head_bucket(Bucket=config.BUCKET)
     except ClientError:
         log.info("Creating bucket %s", config.BUCKET)
-        s3.create_bucket(Bucket=config.BUCKET)
+        try:
+            s3.create_bucket(Bucket=config.BUCKET)
+        except ClientError as exc:
+            # Parallel tasks may create the bucket at the same time on first start
+            if exc.response.get("Error", {}).get("Code") not in ("BucketAlreadyOwnedByYou", "BucketAlreadyExists"):
+                raise
     return s3
 
 

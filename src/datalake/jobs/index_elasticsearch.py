@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 import sys
 
-from elasticsearch import Elasticsearch, helpers
+from elasticsearch import BadRequestError, Elasticsearch, helpers
 from pyspark.sql import functions as F
 
 from datalake import config, storage
@@ -44,10 +44,18 @@ INDICES = {
 
 def ensure_indices(es: Elasticsearch) -> None:
     for name, props in INDICES.items():
-        if not es.indices.exists(index=name):
+        if es.indices.exists(index=name):
+            continue
+        try:
             es.indices.create(index=name, mappings={"dynamic": True, "properties": props},
                               settings={"number_of_shards": 1, "number_of_replicas": 0})
             log.info("Created index %s", name)
+        except BadRequestError as exc:
+            # Several DAG runs index in parallel during a backfill: another run
+            # may have created the index between `exists` and `create`.
+            if exc.error != "resource_already_exists_exception":
+                raise
+            log.info("Index %s already created by a concurrent run", name)
 
 
 def to_docs(df):
