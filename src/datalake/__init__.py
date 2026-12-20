@@ -1,1 +1,1 @@
-"""Velib x Weather data lake: ingestion, formatting, combination and exposition jobs."""
+"""Fuel prices data lake: ingestion, formatting, combination and exposition jobs."""

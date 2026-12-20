@@ -51,6 +51,8 @@ with DAG(
     start_date=pendulum.today("UTC").subtract(days=BACKFILL_DAYS),
     catchup=True,
     max_active_runs=3,
+    # Each Spark job needs ~1.5 GB of RAM: cap concurrency so the stack fits on a laptop
+    max_active_tasks=3,
     default_args=default_args,
     sla_miss_callback=on_sla_miss,
     tags=["datalake", "spark", "elasticsearch", "ml"],

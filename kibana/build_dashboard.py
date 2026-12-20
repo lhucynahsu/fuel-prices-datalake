@@ -164,7 +164,7 @@ objects = [
                            "data": {"label": "Prix moyen (€/L)", "id": "1"}, "valueAxis": "ValueAxis-1"}]},
         "is_fresh_price : true"),
 
-    vis("fuel-dept-forecast", "Départements : plus forte hausse attendue (gazole)", "fuel-forecast-latest", "table",
+    vis("fuel-dept-forecast", "Gazole : variation prévue à J+7 par département", "fuel-forecast-latest", "table",
         [metric_agg("1", "max", "predicted_chg_7d", "Variation prévue J+7 (€/L)"),
          metric_agg("3", "max", "median_price", "Prix médian (€/L)"),
          metric_agg("4", "max", "savings_50l_eur", "Enjeu sur un plein de 50 L (€)"),
@@ -220,7 +220,7 @@ objects.append({
                                     "query": {"query": "", "language": "kuery"}, "filters": [],
                                     "settings": {"autoFitToDataBounds": False}}),
         "layerListJSON": json.dumps(map_layers),
-        "uiStateJSON": json.dumps({"isLayerTOCOpen": True, "openTOCDetails": []}),
+        "uiStateJSON": json.dumps({"isLayerTOCOpen": False, "openTOCDetails": []}),
     },
     "references": [{"name": "layer_1_source_index_pattern", "type": "index-pattern", "id": "fuel-stations-latest"}],
 })
@@ -238,7 +238,7 @@ LAYOUT = [  # (object id, type, x, y, w, h)
     ("fuel-spread", "visualization", 24, 54, 24, 16),
     ("fuel-cheapest-gazole", "visualization", 0, 70, 24, 18),
     ("fuel-anomalies", "visualization", 24, 70, 24, 18),
-    ("fuel-motorway", "visualization", 0, 88, 48, 13),
+    ("fuel-motorway", "visualization", 0, 88, 48, 17),
 ]
 panels, refs = [], []
 for i, (obj_id, obj_type, x, y, w, h) in enumerate(LAYOUT, start=1):
