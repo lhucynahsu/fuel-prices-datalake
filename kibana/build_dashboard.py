@@ -92,20 +92,22 @@ def metric_params(font_size=36):
                                  "fontSize": font_size}}}
 
 
-INTRO = """### Faut-il faire le plein maintenant ?
-Prix quotidiens des **~9 800 stations françaises** croisés avec le **Brent** (FRED), l'**EUR/USD** (BCE)
-et les **vacances / jours fériés**. Un modèle *Gradient-Boosted Trees* prévoit l'évolution du prix médian
-à **J+7** par département et carburant (comparé à une baseline « le prix ne bouge pas »).
+INTRO = """#### Prix des carburants en France
 
-* **Faire le plein maintenant** : hausse attendue ≥ 1 ct/L
-* **Attendre** : baisse attendue ≥ 1 ct/L
-* Carte : prix gazole du dernier relevé (vert = moins cher)"""
+Prix quotidiens des stations-service, croisés avec le cours du Brent (FRED), le taux EUR/USD (BCE)
+et le calendrier (jours fériés, vacances scolaires).
+
+La prévision porte sur la variation du prix médian à 7 jours, par département et par carburant
+(modèle GBT, comparé à une prévision de persistance). Une recommandation est affichée lorsque la
+variation prévue dépasse 1 centime par litre.
+
+Carte : prix du gazole au dernier relevé, du vert (moins cher) au rouge (plus cher)."""
 
 objects = [
     vis("fuel-intro", "Présentation", "fuel-market-daily", "markdown", [],
         {"fontSize": 11, "openLinksInNewTab": False, "markdown": INTRO}),
 
-    vis("fuel-reco-france", "France : faut-il faire le plein ? (prévision J+7)", "fuel-forecast-latest", "table",
+    vis("fuel-reco-france", "France : prévision à 7 jours par carburant", "fuel-forecast-latest", "table",
         [metric_agg("1", "max", "median_price", "Prix médian aujourd'hui (€/L)"),
          metric_agg("3", "max", "predicted_chg_7d", "Variation prévue J+7 (€/L)"),
          metric_agg("4", "max", "predicted_price_d7", "Prix prévu J+7 (€/L)"),
@@ -125,24 +127,24 @@ objects = [
          terms("3", "fuel", schema="group", size=6, order="asc", order_by="_key")],
         xy_params("line", "€/L"), 'department_code : "FR" and not fuel : "e85" and not fuel : "gplc"'),
 
-    vis("fuel-brent", "Pétrole Brent converti en €/litre", "fuel-context-daily", "line",
+    vis("fuel-brent", "Prix du Brent (€/L)", "fuel-context-daily", "line",
         [metric_agg("1", "avg", "brent_eur_l", "Brent (€/L)"), date_hist("2")],
         xy_params("line", "€/L")),
 
-    vis("fuel-spread", "Écart pompe − Brent (gazole, €/L) : effet « fusée et plume »", "fuel-market-daily", "line",
+    vis("fuel-spread", "Écart entre le prix du gazole et le Brent (€/L)", "fuel-market-daily", "line",
         [metric_agg("1", "avg", "spread_vs_crude_eur_l", "Écart pompe - Brent (€/L)"), date_hist("2")],
         xy_params("line", "€/L"), 'department_code : "FR" and fuel : "gazole"'),
 
-    vis("fuel-model-mae", "Erreur du modèle vs baseline (MAE, centimes/L)", "fuel-model-metrics", "metric",
+    vis("fuel-model-mae", "Erreur moyenne à 7 jours (centimes par litre)", "fuel-model-metrics", "metric",
         [metric_agg("1", "top_hits", "model_mae_cents", "Modèle GBT", aggregate="concat", size=1,
                     sortField="date", sortOrder="desc"),
-         metric_agg("2", "top_hits", "baseline_mae_cents", "Baseline (prix inchangé)", aggregate="concat", size=1,
+         metric_agg("2", "top_hits", "baseline_mae_cents", "Persistance", aggregate="concat", size=1,
                     sortField="date", sortOrder="desc"),
-         metric_agg("3", "top_hits", "model_directional_accuracy", "Bon sens de variation (part)",
+         metric_agg("3", "top_hits", "model_directional_accuracy", "Sens de variation correct (part)",
                     aggregate="concat", size=1, sortField="date", sortOrder="desc")],
         metric_params(28), 'model_used : "gbt"'),
 
-    vis("fuel-cheapest-gazole", "Les 15 stations les moins chères (gazole)", "fuel-stations-latest", "table",
+    vis("fuel-cheapest-gazole", "Gazole : stations les moins chères", "fuel-stations-latest", "table",
         [metric_agg("1", "min", "price_eur_l", "Prix (€/L)"),
          terms("2", "city", size=15, order="asc", label="Ville"),
          terms("3", "address.raw", size=1, order="asc", label="Adresse"),
@@ -155,7 +157,7 @@ objects = [
          terms("2", "department_name", size=15, label="Département")],
         TABLE_PARAMS, "is_overpriced_anomaly : true"),
 
-    vis("fuel-motorway", "Prix moyen : autoroute vs route (€/L)", "fuel-stations-latest", "histogram",
+    vis("fuel-motorway", "Prix moyen sur autoroute et sur route (€/L)", "fuel-stations-latest", "histogram",
         [metric_agg("1", "avg", "price_eur_l", "Prix moyen (€/L)"),
          {**terms("2", "fuel", schema="segment", size=6, order="asc", order_by="_key")},
          {**terms("3", "road_type", schema="group", size=2, order="asc", order_by="_key")}],
@@ -250,8 +252,8 @@ objects.append({
     "id": "fuel-dashboard",
     "type": "dashboard",
     "attributes": {
-        "title": "Carburants : faut-il faire le plein maintenant ?",
-        "description": "Prix des carburants x Brent x EUR/USD x calendriers - prévision J+7",
+        "title": "Prix des carburants en France",
+        "description": "Prix des stations, Brent, EUR/USD et calendrier ; prévision à 7 jours",
         "panelsJSON": json.dumps(panels),
         "optionsJSON": json.dumps({"useMargins": True, "syncColors": False, "syncCursor": True,
                                    "syncTooltips": False, "hidePanelTitles": False}),
