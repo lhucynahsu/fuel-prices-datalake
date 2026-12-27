@@ -57,7 +57,7 @@ services:
     restart: unless-stopped
 
   s3:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.58
     command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -volume.max=20
     ports:
       - "8333:8333"   # S3 API

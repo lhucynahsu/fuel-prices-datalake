@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 
 # --- Storage -----------------------------------------------------------------
 BUCKET = os.getenv("DATALAKE_BUCKET", "datalake")
-S3_ENDPOINT = os.getenv("S3_ENDPOINT", "http://localhost:9000")
+S3_ENDPOINT = os.getenv("S3_ENDPOINT", "http://localhost:8333")
 S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY", "datalake")
 S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "datalake-secret")
 
