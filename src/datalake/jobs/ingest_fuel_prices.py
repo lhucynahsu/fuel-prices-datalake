@@ -35,6 +35,12 @@ def main(argv=None) -> int:
             return config.EXIT_SKIP
         raise
 
+    # Only about 31 days are kept online: for older dates the site answers 200 with an
+    # HTML error page instead of a 404.
+    if content.lstrip()[:1] == b"<" and "n’existe plus" in content.decode("utf-8", "replace"):
+        log.warning("Daily fuel file for %s is no longer online (about 31 days kept): skipping", ctx.run_date)
+        return config.EXIT_SKIP
+
     # Fail fast if the provider returned something that is not the expected archive
     with zipfile.ZipFile(io.BytesIO(content)) as zf:
         names = zf.namelist()

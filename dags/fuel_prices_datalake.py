@@ -7,7 +7,8 @@ One DAG = the whole pipeline for one day (logical date `ds`):
 
 * Idempotent: every task writes to paths / document ids derived from `ds`
   and overwrites them, so any date can be re-run or backfilled safely:
-      airflow dags backfill -s 2026-10-01 -e 2026-10-31 fuel_prices_datalake
+      airflow dags backfill -s 2026-12-10 -e 2026-12-20 fuel_prices_datalake
+  (the fuel price source only keeps about 31 days online: older dates are skipped)
 * At first start the scheduler catches up on the last BACKFILL_DAYS days so the
   ML model has history to learn from.
 """
