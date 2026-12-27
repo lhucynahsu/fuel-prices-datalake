@@ -7,7 +7,8 @@ holiday calendar.
 
     model     : Spark MLlib Gradient-Boosted Trees regressor
     baseline  : persistence ("the price will not move", i.e. predicted change = 0)
-    metric    : MAE in euro cents on a time-based hold-out (last 25 % of dates)
+    metric    : MAE in euro cents on a time-based hold-out (last 25 % of dates,
+                with a 7-day gap so no training target falls in the test period)
                 + directional accuracy on the significant moves (|change| >= 0.5 ct)
 
 Outputs:
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 import logging
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 from pyspark.ml import Pipeline
 from pyspark.ml.feature import StringIndexer, VectorAssembler
@@ -33,7 +34,7 @@ from datalake.spark import get_spark
 log = logging.getLogger("forecast_prices")
 
 HORIZON_DAYS = 7
-MIN_TRAIN_DATES = 8        # below this the model falls back to a heuristic
+MIN_TRAIN_DATES = 16       # below this the model falls back to a heuristic
 SIGNIFICANT_MOVE = 0.005   # 0.5 euro cent
 DECISION_THRESHOLD = 0.01  # recommend acting when >= 1 ct/L expected move
 
@@ -119,7 +120,9 @@ def main(argv=None) -> int:
 
     if len(train_dates) >= MIN_TRAIN_DATES:
         cut = train_dates[int(len(train_dates) * 0.75)]
-        train = labelled.filter(F.col("date") < F.lit(cut))
+        # The target of day t is only known at t+7: keep training days whose outcome
+        # was already known on the first test day, otherwise test prices leak into training.
+        train = labelled.filter(F.col("date") <= F.lit(cut - timedelta(days=HORIZON_DAYS)))
         test = labelled.filter(F.col("date") >= F.lit(cut))
 
         def pipeline():
