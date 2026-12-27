@@ -29,8 +29,17 @@ puis s'exécute chaque jour à 02:00 UTC.
 | Airflow | http://localhost:8080 | admin / admin |
 | Contenu du Data Lake | http://localhost:8888/buckets/datalake/ | – |
 
-Rejouer une période passée : 
-`docker compose exec airflow-scheduler airflow dags backfill -s 2026-10-01 -e 2026-10-31 --reset-dagruns fuel_prices_datalake`
+Lancer le DAG à la main : dans Airflow, ouvrir `fuel_prices_datalake` et cliquer sur « Trigger DAG » (bouton ▶), ou
+`docker compose exec airflow-scheduler airflow dags trigger fuel_prices_datalake`
+
+Rejouer une période passée (adapter les dates) :
+`docker compose exec airflow-scheduler airflow dags backfill -s 2026-12-10 -e 2026-12-20 --reset-dagruns fuel_prices_datalake`
+
+Le site des prix ne garde en ligne que les 31 derniers jours environ : les dates plus anciennes sont ignorées (tâches
+« skipped »).
+
+Configuration facultative (mot de passe Airflow, nombre de jours rattrapés, webhook d'alerte) : copier `.env.example`
+en `.env` et modifier les valeurs avant le démarrage.
 
 ## Architecture
 
