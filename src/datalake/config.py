@@ -37,7 +37,6 @@ HOLIDAYS_URL = "https://calendrier.api.gouv.fr/jours-feries/metropole/{year}.jso
 SCHOOL_HOLIDAYS_URL = (
     "https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/exports/json"
 )
-HTTP_USER_AGENT = "fuel-datalake-student-project/1.0"
 
 # How many days of macro history each daily run downloads (for lag features).
 MACRO_LOOKBACK_DAYS = 60

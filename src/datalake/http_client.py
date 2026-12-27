@@ -7,12 +7,11 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from datalake import config
-
 log = logging.getLogger(__name__)
 
 
 def _session() -> requests.Session:
+    # Keep the default requests User-Agent: FRED drops connections that send a custom one.
     retry = Retry(
         total=5,
         backoff_factor=2,  # 2s, 4s, 8s, ...
@@ -22,7 +21,6 @@ def _session() -> requests.Session:
     )
     s = requests.Session()
     s.mount("https://", HTTPAdapter(max_retries=retry))
-    s.headers["User-Agent"] = config.HTTP_USER_AGENT
     return s
 
 
