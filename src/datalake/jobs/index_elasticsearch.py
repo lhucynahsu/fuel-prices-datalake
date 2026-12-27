@@ -106,6 +106,9 @@ def main(argv=None) -> int:
     if d == latest and storage.exists(config.lake_key("usage", "fuel_market", "price_forecast", d, "")):
         bulk(es, "fuel-forecast-latest", to_docs(usage("price_forecast")),
              lambda x: f"{x['department_code']}_{x['fuel']}")
+        es.indices.refresh(index="fuel-forecast-latest")
+        # (department, fuel) pairs without a fresh price today must not keep an old forecast
+        es.delete_by_query(index="fuel-forecast-latest", query={"range": {"date": {"lt": d}}}, conflicts="proceed")
     if d == latest:
         stations = usage("station_price").withColumn(
             "location",
