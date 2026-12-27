@@ -99,7 +99,8 @@ et le calendrier (jours fériés, vacances scolaires).
 
 La prévision porte sur la variation du prix médian à 7 jours, par département et par carburant
 (modèle GBT, comparé à une prévision de persistance). Une recommandation est affichée lorsque la
-variation prévue dépasse 1 centime par litre.
+variation prévue dépasse 1 centime par litre. Si le modèle fait moins bien que la référence sur les
+derniers jours, la prévision est signalée comme peu fiable.
 
 Carte : prix du gazole au dernier relevé, du vert (moins cher) au rouge (plus cher)."""
 

@@ -92,7 +92,10 @@ def evaluate(df, pred_col: str) -> dict:
     }
 
 
-def recommendation(col):
+def recommendation(col, reliable: bool):
+    # No advice when the model did not beat the "price will not move" baseline on the hold-out
+    if not reliable:
+        return F.lit("Prévision peu fiable")
     return (
         F.when(col >= DECISION_THRESHOLD, "Faire le plein maintenant (hausse attendue)")
         .when(col <= -DECISION_THRESHOLD, "Attendre (baisse attendue)")
@@ -117,6 +120,7 @@ def main(argv=None) -> int:
 
     metrics = {"date": date.fromisoformat(d), "n_history_dates": len(dates), "n_train_dates": len(train_dates)}
     today = data.filter(F.col("date") == F.lit(d).cast("date"))
+    reliable = False  # the heuristic is never evaluated
 
     if len(train_dates) >= MIN_TRAIN_DATES:
         cut = train_dates[int(len(train_dates) * 0.75)]
@@ -145,7 +149,8 @@ def main(argv=None) -> int:
         metrics["mae_improvement_pct"] = (
             round(100 * (1 - m_model["mae_cents"] / m_base["mae_cents"]), 1) if m_base["mae_cents"] else None
         )
-        log.info("Evaluation: model %s | baseline %s", m_model, m_base)
+        reliable = m_model["mae_cents"] < m_base["mae_cents"]
+        log.info("Evaluation: model %s | baseline %s | reliable=%s", m_model, m_base, reliable)
 
         # Refit on every labelled row before predicting the future
         model = pipeline().fit(labelled)
@@ -163,7 +168,7 @@ def main(argv=None) -> int:
         forecast.withColumn("predicted_chg_7d", F.round("predicted_chg_7d", 4))
         .withColumn("predicted_price_d7", F.round(F.col("median_price") + F.col("predicted_chg_7d"), 4))
         .withColumn("target_date", F.date_add("date", HORIZON_DAYS))
-        .withColumn("recommendation", recommendation(F.col("predicted_chg_7d")))
+        .withColumn("recommendation", recommendation(F.col("predicted_chg_7d"), reliable))
         .withColumn("savings_50l_eur", F.round(F.abs(F.col("predicted_chg_7d")) * 50, 2))
         .withColumn("model_used", F.lit(metrics["model_used"]))
         .select(
