@@ -80,6 +80,8 @@ with DAG(
         task_id="setup_kibana_dashboard",
         bash_command="python -m datalake.jobs.setup_kibana",
         trigger_rule="none_failed",
+        # Kibana recreates the data views: two runs doing it at the same time get a 404
+        max_active_tis_per_dag=1,
     )
 
     ingest_fuel >> format_fuel
