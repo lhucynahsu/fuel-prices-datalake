@@ -36,10 +36,13 @@ def main(argv=None) -> int:
         raise
 
     # Only about 31 days are kept online: for older dates the site answers 200 with an
-    # HTML error page instead of a 404.
-    if content.lstrip()[:1] == b"<" and "n’existe plus" in content.decode("utf-8", "replace"):
-        log.warning("Daily fuel file for %s is no longer online (about 31 days kept): skipping", ctx.run_date)
-        return config.EXIT_SKIP
+    # HTML error page instead of a 404. We test the file format rather than the wording
+    # of the page, which the provider may change.
+    if not zipfile.is_zipfile(io.BytesIO(content)):
+        if content.lstrip()[:1] == b"<":
+            log.warning("Daily fuel file for %s is no longer online (HTML page returned): skipping", ctx.run_date)
+            return config.EXIT_SKIP
+        raise ValueError(f"Unexpected answer for {ctx.run_date}: not a zip archive ({content[:80]!r})")
 
     # Fail fast if the provider returned something that is not the expected archive
     with zipfile.ZipFile(io.BytesIO(content)) as zf:
