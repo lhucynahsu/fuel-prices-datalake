@@ -1,7 +1,7 @@
 """Central configuration and data lake naming convention.
 
-Every path in the lake follows:  <layer>/<group>/<dataEntity>/<dateVersion>/<file>
-inside the bucket `datalake` (the bucket plays the role of the `data/` root folder).
+Every path in the lake follows:  data/<layer>/<group>/<dataEntity>/<dateVersion>/<file>
+where `data` is the bucket, i.e. the root folder of the convention.
 
     raw/roulez_eco/fuel_prices_daily/2026-11-30/PrixCarburants_quotidien_20261130.zip
     formatted/roulez_eco/fuel_prices/2026-11-30/part-*.parquet
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 # --- Storage -----------------------------------------------------------------
-BUCKET = os.getenv("DATALAKE_BUCKET", "datalake")
+BUCKET = os.getenv("DATALAKE_BUCKET", "data")
 S3_ENDPOINT = os.getenv("S3_ENDPOINT", "http://localhost:8333")
 S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY", "datalake")
 S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "datalake-secret")

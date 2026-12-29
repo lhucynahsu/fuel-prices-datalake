@@ -4,7 +4,7 @@ name: fuel-datalake
 # Airflow UI    : http://localhost:8080  (admin / admin)
 # Kibana        : http://localhost:5601
 # S3 storage    : http://localhost:8333  (SeaweedFS, keys in seaweedfs/s3.json)
-# Lake browser  : http://localhost:8888/buckets/datalake/
+# Lake browser  : http://localhost:8888/buckets/data/
 
 x-airflow-common: &airflow-common
   build: ./airflow
@@ -22,7 +22,7 @@ x-airflow-common: &airflow-common
     S3_ENDPOINT: http://s3:8333
     S3_ACCESS_KEY: datalake
     S3_SECRET_KEY: datalake-secret
-    DATALAKE_BUCKET: ${DATALAKE_BUCKET:-datalake}
+    DATALAKE_BUCKET: ${DATALAKE_BUCKET:-data}
     # Exposition
     ES_HOST: http://elasticsearch:9200
     KIBANA_HOST: http://kibana:5601

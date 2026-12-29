@@ -27,7 +27,7 @@ puis s'exécute chaque jour à 02:00 UTC.
 |---|---|---|
 | Tableau de bord Kibana | http://localhost:5601/app/dashboards#/view/fuel-dashboard | – |
 | Airflow | http://localhost:8080 | admin / admin |
-| Contenu du Data Lake | http://localhost:8888/buckets/datalake/ | – |
+| Contenu du Data Lake | http://localhost:8888/buckets/data/ | – |
 
 Lancer le DAG à la main : dans Airflow, ouvrir `fuel_prices_datalake` et cliquer sur « Trigger DAG » (bouton ▶), ou
 `docker compose exec airflow-scheduler airflow dags trigger fuel_prices_datalake`
@@ -49,8 +49,8 @@ ingest_brent_eurusd ─┐                      ├─> combine_fuel_market ─>
 ingest_calendars ────┴> format_context ─────┘
 ```
 
-Les données sont rangées dans le bucket `datalake` en trois couches, selon la convention
-`couche/groupe/entité/date/` (par exemple `raw/roulez_eco/fuel_prices_daily/2026-11-30/`) :
+Les données sont rangées dans le bucket `data` en trois couches, selon la convention
+`data/couche/groupe/entité/date/` (par exemple `data/raw/roulez_eco/fuel_prices_daily/2026-11-30/`) :
 **raw** (fichiers d'origine), **formatted** (Parquet, dates en UTC) et **usage** (tables croisées et
 prévisions, indexées dans Elasticsearch).
 
