@@ -56,3 +56,7 @@ prévisions, indexées dans Elasticsearch).
 
 Le code de chaque tâche se trouve dans `src/datalake/jobs/`, et les contrôles qualité dans
 `src/datalake/quality.py`.
+
+## Auteurs
+
+Lucas Huynh et Kiara Tarel (ISEP, 2026-2027)
