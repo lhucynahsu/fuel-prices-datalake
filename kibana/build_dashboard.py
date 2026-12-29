@@ -163,8 +163,8 @@ objects = [
          terms("4", "department_name", size=1, order="asc", label="Département")],
         TABLE_PARAMS, 'fuel : "gazole" and is_fresh_price : true'),
 
-    vis("fuel-anomalies", "Stations anormalement chères par département", "fuel-stations-latest", "table",
-        [metric_agg("1", "count", label="Stations en anomalie"),
+    vis("fuel-anomalies", "Prix anormalement élevés par département", "fuel-stations-latest", "table",
+        [metric_agg("1", "count", label="Prix en anomalie"),
          metric_agg("3", "avg", "fill_up_extra_cost_eur", "Surcoût moyen d'un plein de 50 L (€)"),
          terms("2", "department_name", size=15, label="Département")],
         TABLE_PARAMS, "is_overpriced_anomaly : true"),
